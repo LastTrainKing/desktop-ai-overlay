@@ -1,8 +1,43 @@
+<p align="center">
+  <img src="docs/banner.svg" alt="桌面 AI 悬浮助手" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-Windows-0078D4?style=flat-square" alt="Windows">
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square" alt="Python">
+  <img src="https://img.shields.io/badge/PySide6-Qt%206-41CD52?style=flat-square" alt="PySide6">
+  <img src="https://img.shields.io/badge/login-not%20required-22C55E?style=flat-square" alt="No login">
+  <img src="https://img.shields.io/badge/license-not%20specified-9CA3AF?style=flat-square" alt="License">
+</p>
+
 # 桌面 AI 悬浮助手
 
 把 WorkBuddy / 豆包 / DSH 变成桌面上的一个常驻悬浮球。**装好即用，不用登录，不用配密钥。**
 
 点悬浮球展开，聊天内容和输入框是两个独立窗口；输入框平时透明地贴在角落、点击穿透，双击才醒；空输入连按两次 Enter 收回小球，AI 继续在后台跑。
+
+## 目录
+
+- [30 秒看懂](#30-秒看懂)
+- [为什么不用登录](#为什么不用登录)
+- [跑起来](#跑起来)
+- [三个客户端怎么接的](#三个客户端怎么接的)
+- [作为技能安装](#作为技能安装)
+- [操作](#操作)
+- [结构](#结构)
+- [故障排查](#故障排查)
+- [已验证 / 边界](#已验证--边界)
+
+## 30 秒看懂
+
+| 你想知道 | 答案 |
+|---|---|
+| 它解决什么问题 | 每次用 AI 都要切窗口、找输入框；它把「唤起 → 输入 → 收回复」压成一个悬浮球 |
+| 为什么不用登录 | 它接管你**已经登录、正在用**的客户端窗口，不新建会话、不复用密钥 |
+| 支持哪些客户端 | WorkBuddy、豆包、DSH；统一走 `overlay/windowbridge.py` |
+| 会不会误发 | 粘贴后重新读输入框校验，目标不在前台直接拒绝；失败会 `Ctrl+Z` 撤销 |
+| 支持哪些系统 | 仅 Windows；依赖 UI Automation，macOS/Linux 不适用 |
+| 怎么启动 | `python run.py`，或双击 `安装并启动.bat` |
 
 ---
 
@@ -90,6 +125,21 @@ desktop-ai-overlay/
 ```
 
 状态文件：`%APPDATA%\DesktopAIOverlay\state.json`
+
+---
+
+## 故障排查
+
+| 现象 | 先查什么 | 处理 |
+|---|---|---|
+| 启动后没有悬浮球 | 是否用 `python run.py` 前台启动并看到报错 | 先用前台方式跑，按 traceback 装依赖；`pythonw` 会吞掉异常 |
+| 读不到客户端回复 | 客户端是否已登录、对话是否已渲染 | 切到对应客户端，确认窗口标题/进程名匹配 `adapters.py` 里的配置 |
+| 发送后没有落到输入框 | 目标窗口是否在前台 | 悬浮球会拒绝后台发送；先把客户端切到前台再试 |
+| 输入区位置变了 | 客户端是否刚更新 | 改 `windowbridge.py` 的 `PROFILES` 中的输入区定位规则 |
+| 粘贴成功但发错内容 | 写后校验是否通过 | 校验失败会自动 `Ctrl+Z`；检查剪贴板是否被其他程序抢占 |
+| 高权限客户端接管失败 | 客户端是否以管理员运行 | Windows UIPI 限制下，悬浮助手需要同等级权限才能注入 |
+
+前置条件：Windows 10/11、Python 3.10+、已安装并登录至少一个支持的客户端。项目不修改客户端安装目录，也不读取账号密码。
 
 ---
 

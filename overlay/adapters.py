@@ -34,6 +34,7 @@ DSH_CLI_JS = DSH_HOME / "resources" / "app.asar" / "dsh" / "node_modules" / \
 
 
 class Adapter(QObject):
+    """所有客户端的统一契约：start / send / cancel / shutdown，向上只发 chunk/done/failed。"""
     chunk = Signal(str)
     done = Signal()
     failed = Signal(str)
@@ -41,15 +42,19 @@ class Adapter(QObject):
     name = "adapter"
 
     def start(self) -> None:
+        """建立连接或做启动检查；失败通过 failed 信号上报。"""
         pass
 
     def send(self, text: str) -> None:
+        """发送一条用户消息；具体协议由子类实现。"""
         raise NotImplementedError
 
     def cancel(self) -> None:
+        """取消当前生成；没有可取消内容时应是安全的空操作。"""
         pass
 
     def shutdown(self) -> None:
+        """释放进程/句柄；退出应用时调用。"""
         pass
 
 
@@ -127,6 +132,7 @@ class MirrorAdapter(Adapter):
 
 
 def _delta(before: str, after: str) -> str:
+    """取两段整页文本的增量：用于把「新渲染出来的回复」从全文里剥离。"""
     """取新增部分：先求公共前缀，再返回余下内容。"""
     if not before:
         return after
@@ -146,6 +152,7 @@ def _delta(before: str, after: str) -> str:
 
 
 class DshAdapter(Adapter):
+    """DSH 接法：调用 headless CLI，读 NDJSON 事件流；用 --session-id 续接会话。"""
     name = "dsh"
 
     def __init__(self, cwd: str, session_id: str | None = None):
@@ -246,6 +253,7 @@ class DshAdapter(Adapter):
 
 
 class AcpAdapter(Adapter):
+    """WorkBuddy 接法：通过 ACP（JSON-RPC over stdio）与已安装的 CLI 通信。"""
     name = "workbuddy"
 
     def __init__(self, cwd: str, session_id: str | None = None):
@@ -418,6 +426,7 @@ class AcpAdapter(Adapter):
 
 
 class MockAdapter(Adapter):
+    """开发/自检用的假适配器：按字符流模拟回复，不依赖任何客户端。"""
     name = "demo"
 
     def __init__(self, target: str = "demo"):
@@ -457,6 +466,7 @@ class MockAdapter(Adapter):
 
 
 def build_adapter(target: str, cwd: str, session_id: str | None = None) -> Adapter:
+    """按目标客户端装配适配器；未知目标回退到 Mock，避免界面直接崩。"""
     # 默认全部走"接管已登录窗口"，不需要任何登录或密钥
     if target == "workbuddy" and os.environ.get("OVERLAY_USE_ACP") == "1":
         return AcpAdapter(cwd, session_id)
@@ -466,6 +476,7 @@ def build_adapter(target: str, cwd: str, session_id: str | None = None) -> Adapt
 
 
 def probe_target(target: str) -> dict:
+    """探测目标客户端是否安装/运行，返回给「连接状态」菜单展示。"""
     """给界面用的连接体检，纯本地检查，不触发任何 AI 调用。"""
     if target in ("workbuddy", "doubao", "dsh"):
         from .windowbridge import WindowBridge
